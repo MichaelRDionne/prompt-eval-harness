@@ -418,6 +418,24 @@ def main() -> int:
         "n": hardened["n"],
         "k": args.k,
         "variance_flag": variance_flag,
+        # Per-case shortfalls: every case that did not earn full credit, and the
+        # mean score it did earn. `run_condition` already computes these and the
+        # printed table shows them, but until now only the aggregate was
+        # persisted — so the series could say a run scored 0.9615 without
+        # recording WHICH case lost the point. Hardening the suite starts from
+        # that question, and the history could not answer it for any past run.
+        # Additive keys: every existing reader of this file indexes known keys
+        # or uses .get(), so older rows stay readable and nothing re-baselines.
+        "hardened_shortfalls": {
+            c: round(s, 4)
+            for c, s in sorted(hardened["mean_scores"].items())
+            if s < 1.0
+        },
+        "baseline_shortfalls": {
+            c: round(s, 4)
+            for c, s in sorted(baseline["mean_scores"].items())
+            if s < 1.0
+        },
     }
 
     RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
