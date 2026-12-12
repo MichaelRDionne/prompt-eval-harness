@@ -168,3 +168,10 @@ All example content is synthetic. No production data, no real prompts or
 outputs from any deployed system.
 
 MIT license.
+
+
+## Frontier v2 Suite & Critical-Failure Gate
+- `examples/frontier_v2.jsonl`: 30 synthetic cases (`15 dev`, `15 held_out`) across 5 failure families (`conflicting_instructions`, `unsupported_assertions`, `abstention`, `superseding_corrections`, `multi_constraints`).
+- `EvalReport.gate(threshold, fail_on_critical=True)` blocks deployment whenever any `critical: true` case fails, even if weighted aggregate score exceeds `threshold`.
+- Run locally without an API key: `python3 scripts/run_eval.py --suite v2 --mock` (excluded from `benchmarks/results.jsonl`).
+- Rejected optimization case study: [`docs/rejected-prompt-optimization.md`](docs/rejected-prompt-optimization.md).
