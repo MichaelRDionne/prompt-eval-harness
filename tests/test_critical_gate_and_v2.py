@@ -144,3 +144,35 @@ def test_frontier_v2_suite_structure_and_gate():
     bad_report = run_eval("prompt", cases, injected_target)
     assert bad_report.score > 0.75
     assert not bad_report.gate(0.75)
+
+
+def test_filter_history_for_suite_excludes_mock_and_isolates_versions():
+    from scripts.run_eval import filter_history_for_suite
+
+    history = [
+        {"mode": "live", "hardened_score": 0.85},  # legacy row -> v1
+        {"mode": "mock", "suite_version": "v1", "hardened_score": 0.99},
+        {"mode": "live", "suite_version": "v2", "hardened_score": 0.72},
+    ]
+    v1 = filter_history_for_suite(history, "v1")
+    v2 = filter_history_for_suite(history, "v2")
+    assert len(v1) == 1 and v1[0]["hardened_score"] == 0.85
+    assert len(v2) == 1 and v2[0]["hardened_score"] == 0.72
+
+
+def test_mock_run_does_not_modify_live_results_jsonl():
+    import subprocess
+    import sys
+
+    repo_root = Path(__file__).resolve().parent.parent
+    results_path = repo_root / "benchmarks" / "results.jsonl"
+    before = results_path.read_text()
+    proc = subprocess.run(
+        [sys.executable, "scripts/run_eval.py", "--mock"],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "Mock run excluded" in proc.stdout
+    assert results_path.read_text() == before
