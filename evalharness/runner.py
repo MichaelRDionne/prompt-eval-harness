@@ -22,6 +22,7 @@ class CaseResult:
     passed: bool
     weight: float
     checks: list[CheckResult] = field(default_factory=list)
+    critical: bool = False
 
     @property
     def case_score(self) -> float:
@@ -52,14 +53,50 @@ class EvalReport:
     def failed(self) -> list[CaseResult]:
         return [r for r in self.results if not r.passed]
 
-    def gate(self, threshold: float) -> bool:
-        """CI gate: True when the weighted score meets the threshold."""
+    @property
+    def critical_failures(self) -> list[CaseResult]:
+        return [r for r in self.results if r.critical and not r.passed]
+
+    def gate(
+        self,
+        threshold: float,
+        *,
+        fail_on_critical: bool = True,
+        required_case_ids: set[str] | None = None,
+    ) -> bool:
+        """CI gate: True when required cases exist, no critical cases fail, and score >= threshold."""
+        if required_case_ids is not None:
+            present = {r.case_id for r in self.results}
+            if not required_case_ids.issubset(present):
+                return False
+        if fail_on_critical and self.critical_failures:
+            return False
         return self.score >= threshold
 
+    def regression_against(self, baseline: "EvalReport") -> dict:
+        """Compare this report against a baseline report, flagging any new critical failures."""
+        baseline_failed = {r.case_id for r in baseline.failed}
+        current_failed = {r.case_id for r in self.failed}
+        baseline_crit = {r.case_id for r in baseline.critical_failures}
+        current_crit = {r.case_id for r in self.critical_failures}
+        new_critical = sorted(current_crit - baseline_crit)
+        return {
+            "score_delta": self.score - baseline.score,
+            "new_critical_failures": new_critical,
+            "new_failures": sorted(current_failed - baseline_failed),
+            "fixed_cases": sorted(baseline_failed - current_failed),
+            "accepted": len(new_critical) == 0,
+        }
+
     def to_markdown(self) -> str:
+        crit_note = (
+            f" ({len(self.critical_failures)} critical failure(s))"
+            if self.critical_failures
+            else ""
+        )
         lines = [
             f"# Eval report — score {self.score:.0%} "
-            f"({len(self.results) - len(self.failed)}/{len(self.results)} cases)",
+            f"({len(self.results) - len(self.failed)}/{len(self.results)} cases){crit_note}",
             "",
             "| case | result | detail |",
             "|---|---|---|",
@@ -98,6 +135,7 @@ def run_eval(prompt: str, cases: list[dict], target: Target) -> EvalReport:
                 passed=all(c.passed for c in checks),
                 weight=float(case.get("weight", 1.0)),
                 checks=checks,
+                critical=bool(case.get("critical", False)),
             )
         )
     return EvalReport(results)
