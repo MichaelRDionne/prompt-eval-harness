@@ -176,3 +176,22 @@ def test_mock_run_does_not_modify_live_results_jsonl():
     )
     assert "Mock run excluded" in proc.stdout
     assert results_path.read_text() == before
+
+
+def test_v2_mock_run_exits_zero_and_passes_gate():
+    import subprocess
+    import sys
+
+    repo_root = Path(__file__).resolve().parent.parent
+    results_path = repo_root / "benchmarks" / "results.jsonl"
+    before = results_path.read_text()
+    proc = subprocess.run(
+        [sys.executable, "scripts/run_eval.py", "--suite", "v2", "--mock"],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "Mock run excluded" in proc.stdout
+    assert "Gate(0.75) on hardened: PASS" in proc.stdout
+    assert results_path.read_text() == before
