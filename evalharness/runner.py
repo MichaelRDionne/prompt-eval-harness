@@ -117,10 +117,15 @@ def load_cases(path: str | Path) -> list[dict]:
         {"id": "...", "input": "...", "checks": {...}, "weight": 2}
     """
     cases = []
-    for line in Path(path).read_text().splitlines():
+    required_fields = {"id", "input", "checks"}
+    for line_num, line in enumerate(Path(path).read_text().splitlines(), start=1):
         line = line.strip()
         if line and not line.startswith("#"):
-            cases.append(json.loads(line))
+            case = json.loads(line)
+            missing = required_fields - set(case.keys())
+            if missing:
+                raise ValueError(f"Line {line_num}: missing required fields: {missing}")
+            cases.append(case)
     return cases
 
 
