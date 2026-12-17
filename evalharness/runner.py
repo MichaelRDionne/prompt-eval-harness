@@ -80,12 +80,20 @@ class EvalReport:
         baseline_crit = {r.case_id for r in baseline.critical_failures}
         current_crit = {r.case_id for r in self.critical_failures}
         new_critical = sorted(current_crit - baseline_crit)
+        current_ids = {r.case_id for r in self.results}
+        removed = {r.case_id for r in baseline.results} - current_ids
+        removed_critical = sorted(
+            r.case_id for r in baseline.results if r.critical and r.case_id in removed
+        )
         return {
             "score_delta": self.score - baseline.score,
             "new_critical_failures": new_critical,
             "new_failures": sorted(current_failed - baseline_failed),
-            "fixed_cases": sorted(baseline_failed - current_failed),
-            "accepted": len(new_critical) == 0,
+            # A case deleted from the suite is not "fixed"; deleting a failing case must not look like a win.
+            "fixed_cases": sorted((baseline_failed - current_failed) & current_ids),
+            "removed_cases": sorted(removed),
+            "removed_critical_cases": removed_critical,
+            "accepted": not new_critical and not removed_critical,
         }
 
     def to_markdown(self) -> str:

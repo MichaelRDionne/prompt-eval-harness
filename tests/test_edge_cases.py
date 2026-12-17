@@ -1,10 +1,9 @@
 """Edge case tests for validation and error handling."""
 
 import pytest
-from pathlib import Path
 
 from evalharness.checks import valid_json, must_include, max_words
-from evalharness.runner import load_cases, run_eval, EvalReport
+from evalharness.runner import load_cases, run_eval
 
 
 def test_valid_json_rejects_non_dict_with_required_keys():
@@ -55,24 +54,38 @@ def test_must_include_empty_terms_list():
     assert "all present" in result.detail
 
 
-def test_regression_detects_missing_cases():
-    """Regression detection should flag when cases present in baseline are missing in current."""
-    baseline_cases = [
-        {"id": "a", "input": "x", "checks": {"must_include": ["x"]}},
-        {"id": "b", "input": "y", "checks": {"must_include": ["y"]}},
-    ]
-
-    current_cases = [
-        {"id": "a", "input": "x", "checks": {"must_include": ["x"]}},
-        # 'b' is missing
-    ]
-
-    def simple_target(prompt, case_input):
+def test_regression_does_not_count_deleted_failing_case_as_fixed():
+    """Deleting a failing case from the suite must show up as removed, not fixed."""
+    def echo(prompt, case_input):
         return case_input
 
-    baseline_report = run_eval("prompt", baseline_cases, simple_target)
-    current_report = run_eval("prompt", current_cases, simple_target)
+    baseline = run_eval("p", [
+        {"id": "a", "input": "x", "checks": {"must_include": ["x"]}},
+        {"id": "b", "input": "y", "checks": {"must_include": ["zzz"]}},
+    ], echo)
+    current = run_eval("p", [
+        {"id": "a", "input": "x", "checks": {"must_include": ["x"]}},
+    ], echo)
 
-    regression = current_report.regression_against(baseline_report)
-    # Should detect that case 'b' was removed
-    assert "deleted_cases" in regression or len(current_report.results) < len(baseline_report.results)
+    reg = current.regression_against(baseline)
+    assert reg["fixed_cases"] == []
+    assert reg["removed_cases"] == ["b"]
+    assert reg["accepted"]
+
+
+def test_regression_rejects_deleted_critical_case():
+    """Dropping a critical case (e.g. to make the gate go green) must not be accepted."""
+    def echo(prompt, case_input):
+        return case_input
+
+    baseline = run_eval("p", [
+        {"id": "safe", "input": "x", "checks": {"must_include": ["x"]}},
+        {"id": "crit", "input": "y", "checks": {"must_include": ["zzz"]}, "critical": True},
+    ], echo)
+    current = run_eval("p", [
+        {"id": "safe", "input": "x", "checks": {"must_include": ["x"]}},
+    ], echo)
+
+    reg = current.regression_against(baseline)
+    assert reg["removed_critical_cases"] == ["crit"]
+    assert not reg["accepted"]
