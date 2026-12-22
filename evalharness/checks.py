@@ -72,6 +72,8 @@ def valid_json(output: str, required_keys: list[str] | None = None) -> CheckResu
     except json.JSONDecodeError as exc:
         return CheckResult("valid_json", False, f"parse error: {exc}")
     if required_keys:
+        if not isinstance(obj, dict):
+            return CheckResult("valid_json", False, f"not a dict: {type(obj).__name__}")
         missing = [k for k in required_keys if k not in obj]
         if missing:
             return CheckResult("valid_json", False, f"missing keys: {missing}")

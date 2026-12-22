@@ -80,12 +80,20 @@ class EvalReport:
         baseline_crit = {r.case_id for r in baseline.critical_failures}
         current_crit = {r.case_id for r in self.critical_failures}
         new_critical = sorted(current_crit - baseline_crit)
+        current_ids = {r.case_id for r in self.results}
+        removed = {r.case_id for r in baseline.results} - current_ids
+        removed_critical = sorted(
+            r.case_id for r in baseline.results if r.critical and r.case_id in removed
+        )
         return {
             "score_delta": self.score - baseline.score,
             "new_critical_failures": new_critical,
             "new_failures": sorted(current_failed - baseline_failed),
-            "fixed_cases": sorted(baseline_failed - current_failed),
-            "accepted": len(new_critical) == 0,
+            # A case deleted from the suite is not "fixed"; deleting a failing case must not look like a win.
+            "fixed_cases": sorted((baseline_failed - current_failed) & current_ids),
+            "removed_cases": sorted(removed),
+            "removed_critical_cases": removed_critical,
+            "accepted": not new_critical and not removed_critical,
         }
 
     def to_markdown(self) -> str:
@@ -117,10 +125,15 @@ def load_cases(path: str | Path) -> list[dict]:
         {"id": "...", "input": "...", "checks": {...}, "weight": 2}
     """
     cases = []
-    for line in Path(path).read_text().splitlines():
+    required_fields = {"id", "input", "checks"}
+    for line_num, line in enumerate(Path(path).read_text().splitlines(), start=1):
         line = line.strip()
         if line and not line.startswith("#"):
-            cases.append(json.loads(line))
+            case = json.loads(line)
+            missing = required_fields - set(case.keys())
+            if missing:
+                raise ValueError(f"Line {line_num}: missing required fields: {missing}")
+            cases.append(case)
     return cases
 
 
