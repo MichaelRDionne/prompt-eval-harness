@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "prompt-eval-harness: Evaluation-First Prompt Regression Harness"
+version: "0.1.0"
+date-released: "2026-12-22"
+license: "MIT"
+repository-code: "https://github.com/MichaelRDionne/prompt-eval-harness"
+authors:
+  - family-names: "Dionne"
+    given-names: "Michael R."
+    alias: "MichaelRDionne"
