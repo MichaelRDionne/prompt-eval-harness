@@ -7,7 +7,7 @@ When you edit a prompt, how do you know you didn't make it worse?
 
 For code, the answer is a test suite. For prompts, the usual answer is that somebody reads the new output and decides it looks fine. That works until it doesn't — because an AI output that reads smoothly and an AI output that is correct are two different things, and a tired human eyeballing the tenth diff of the day cannot reliably tell them apart.
 
-This repo gives prompts a test suite. You write down what a good output must contain, must never contain, and how it must be formatted. Every prompt edit then gets scored against those checks automatically, in milliseconds, with no API key needed. A bad edit fails loudly instead of slipping through on polish.
+This repo gives prompts a test suite. You write down what a good output must contain, must never contain, and how it must be formatted. Every prompt edit then gets scored against those checks automatically, in milliseconds, with no API key needed. A bad edit fails loudly instead of slipping through on polish. Canonical org mirror: [`ReforgePsychiatry/prompt-eval-harness`](https://github.com/ReforgePsychiatry/prompt-eval-harness).
 
 ## The demo is the test suite
 
@@ -34,7 +34,7 @@ the one number the task needed exact. Every case is a version of the same trap.
 
 ### Benchmark & Verification
 
-- **23/23 tests pass in < 0.03s** with zero API costs, network calls, or key requirements.
+- **148 tests (139 passed, 9 xfailed)** in < 0.2s with zero API costs, network calls, or key requirements.
 - **Asymmetric failure detection:** The synthetic failure mode drops from 100% to **9%**, reliably tripping the 0.75 gate.
 - **Partial-credit weighting:** Cases are weighted by operational severity (e.g., dropped breaking change notices score weight 3; word budget creep scores weight 1).
 - **Public live dashboard:** Automated weekly runs score live model checkpoints at `temperature=0` across repeated samples (`k=3`), publishing unedited scorecards directly to [GitHub Pages](https://michaelrdionne.github.io/prompt-eval-harness/).
@@ -72,8 +72,7 @@ Scoring is **partial credit**: each case contributes the fraction of its
 checks that passed, so a case with three checks where two pass scores 2/3
 rather than flipping to zero on a single miss. Weights make the number mean
 something on top of that: dropping a breaking-change notice (weight 3) is not
-the same defect as running five words over budget (weight 1). The gate is a
-threshold on the weighted aggregate.
+the same defect as running five words over budget (weight 1). `report.gate(threshold)` checks the weighted aggregate; passing `fail_on_critical=True` overrides that aggregate and blocks any run where a `critical: true` case fails. See [`docs/model-provenance.md`](docs/model-provenance.md) for the pinned live checkpoint ID (`claude-haiku-4-5-20251001`).
 
 ## Design choices
 
@@ -130,7 +129,7 @@ the frontier suite makes 0.9 unrealistic; expect to re-tune after the first
 live run.
 
 ```bash
-python scripts/run_eval.py            # live: requires ANTHROPIC_API_KEY, model claude-haiku-4-5
+python scripts/run_eval.py            # live: requires ANTHROPIC_API_KEY, model claude-haiku-4-5-20251001
 python scripts/run_eval.py --mock     # local: deterministic keyless example run
 ```
 
